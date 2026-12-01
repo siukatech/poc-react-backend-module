@@ -1,37 +1,38 @@
 package com.siukatech.poc.react.backend.module.core.security.config;
 
-import com.siukatech.poc.react.backend.module.core.global.config.AppCoreProp;
 import com.siukatech.poc.react.backend.module.core.security.filter.AuthorizationDataFilter;
 import com.siukatech.poc.react.backend.module.core.security.filter.ExceptionHandlerFilter;
-import com.siukatech.poc.react.backend.module.core.security.handler.KeycloakLogoutHandler;
-import com.siukatech.poc.react.backend.module.core.security.oauth2.resource.MyJwtAuthenticationConverter;
 import com.siukatech.poc.react.backend.module.core.security.oauth2.resource.MyOpaqueTokenAuthenticationConverter;
 import com.siukatech.poc.react.backend.module.core.security.oauth2.resource.MyOpaqueTokenIntrospector;
+import com.siukatech.poc.react.backend.module.core.web.annotation.base.PublicController;
 import com.siukatech.poc.react.backend.module.core.web.helper.PublicControllerHelper;
-import lombok.Value;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextHolderStrategy;
 import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.authentication.logout.LogoutFilter;
+import org.springframework.security.web.authentication.logout.LogoutHandler;
 import org.springframework.security.web.authentication.session.RegisterSessionAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
-import org.springframework.security.web.util.matcher.RequestMatchers;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -105,6 +106,11 @@ public class WebSecurityConfig {
     @Bean
     public SessionAuthenticationStrategy sessionAuthenticationStrategy() {
         return new RegisterSessionAuthenticationStrategy(new SessionRegistryImpl());
+    }
+
+    @Bean
+    public SecurityContextHolderStrategy securityContextHolderStrategy() {
+        return SecurityContextHolder.getContextHolderStrategy();
     }
 
 //    @Bean
@@ -222,24 +228,50 @@ public class WebSecurityConfig {
     // =========================================================================
     @Bean
     @Order(1)
-    public SecurityFilterChain publicSecurityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain publicSecurityFilterChain(HttpSecurity http
+            , LogoutHandler logoutHandler) throws Exception {
         // List all public routes explicitly
         List<String> publicPathList = List.of(
-                "/", "/login", "/logout", "/error"
+                "/"
+//                , "/login"
+//                , "/logout"
+                , "/error"
 //                , "/actuator/**"
                 , webEndpointProperties.getBasePath() + "/**"
+//                , "/v1/public/logout"
+                , "/v*" + PublicController.REQUEST_MAPPING_URI_PREFIX + "/**"
         );
         http
             .securityMatchers(matchers -> matchers
                     .requestMatchers(publicPathList.toArray(String[]::new))
                     // Only /v*/public/** is allowed to permit without security checking
                     // "/v*" + PublicController.REQUEST_MAPPING_URI_PREFIX + "/**"
-                    .requestMatchers(PublicControllerHelper.resolveExcludePath())
+//                    .requestMatchers(PublicControllerHelper.resolveExcludePath())
             )
             .csrf(csrf -> csrf.disable())
             .cors(cors -> cors.disable())
             .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
-            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .logout(logout -> logout
+                    // Tell Spring Security to listen to /v1/public/logout
+//                    .logoutRequestMatcher(new AntPathRequestMatcher("/v1/public/logout"))
+                    .logoutUrl("/logout")
+                    // If you need to support GET requests specifically:
+                    // .logoutRequestMatcher(new AntPathRequestMatcher("/v1/public/logout", "GET"))
+                    .addLogoutHandler(logoutHandler)
+                    .invalidateHttpSession(true)
+                    .clearAuthentication(true)
+                    .deleteCookies("JSESSIONID")
+                    .logoutSuccessHandler((request, response, authentication) -> {
+                        log.info("publicSecurityFilterChain - logout - logoutSuccessHandler");
+                        response.setStatus(HttpServletResponse.SC_OK);
+                    })
+//                    .logoutUrl("/v1/public/logout")
+////                    .logoutUrl("/logout")
+//                    .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.OK))
+//                    .deleteCookies("JSESSIONID")
+            )
+        ;
 
         return http.build();
     }
@@ -250,23 +282,43 @@ public class WebSecurityConfig {
     // =========================================================================
     @Bean
     @Order(2)
-    public SecurityFilterChain oauth2LoginFilterChain(HttpSecurity http, KeycloakLogoutHandler keycloakLogoutHandler) throws Exception {
+    public SecurityFilterChain oauth2LoginFilterChain(HttpSecurity http
+            , LogoutHandler logoutHandler) throws Exception {
         http
+            .csrf(csrf -> csrf.disable())
             .securityMatchers(matchers -> matchers
                     .requestMatchers("/oauth2/**", "/login/oauth2/**")
             )
-            .csrf(csrf -> csrf.disable())
-            .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+            .authorizeHttpRequests(auth -> auth
+                    .requestMatchers(
+//                            "/v1/public/logout",
+                            "/logout", "/login").permitAll()
+                    .anyRequest().authenticated()
+            )
             .oauth2Login(Customizer.withDefaults())
             // Logout Handling
             .logout(logout -> logout
-                    .addLogoutHandler(keycloakLogoutHandler)
-                    .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.OK))
+                    // Tell Spring Security to listen to /v1/public/logout
+//                    .logoutRequestMatcher(new AntPathRequestMatcher("/v1/public/logout"))
+                    .logoutUrl("/logout")
+                    // If you need to support GET requests specifically:
+                    // .logoutRequestMatcher(new AntPathRequestMatcher("/v1/public/logout", "GET"))
+                    .addLogoutHandler(logoutHandler)
                     .invalidateHttpSession(true)
+                    .clearAuthentication(true)
                     .deleteCookies("JSESSIONID")
+                    .logoutSuccessHandler((request, response, authentication) -> {
+                        log.info("oauth2LoginFilterChain - logout - logoutSuccessHandler");
+                        response.setStatus(HttpServletResponse.SC_OK);
+                    })
+//                    .logoutUrl("/v1/public/logout")
+////                    .logoutUrl("/logout")
+//                    .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.OK))
+//                    .deleteCookies("JSESSIONID")
             )
             // MUST BE IF_REQUIRED or ALWAYS for Auth Code flow states!
-            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED));
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+        ;
 
         return http.build();
     }
@@ -283,6 +335,7 @@ public class WebSecurityConfig {
             , MyOpaqueTokenAuthenticationConverter opaqueTokenAuthenticationConverter
             , AuthenticationEntryPoint delegatedAuthenticationEntryPoint
             , ExceptionHandlerFilter exceptionHandlerFilter
+            , LogoutHandler logoutHandler
     ) throws Exception {
 
         // Disable CSRF for APIs
@@ -325,6 +378,27 @@ public class WebSecurityConfig {
                 , delegatedAuthenticationEntryPoint);
         http.exceptionHandling(handling ->
                 handling.authenticationEntryPoint(delegatedAuthenticationEntryPoint));
+
+        http            .logout(logout -> logout
+                    // Tell Spring Security to listen to /v1/public/logout
+//                    .logoutRequestMatcher(new AntPathRequestMatcher("/v1/public/logout"))
+                    .logoutUrl("/logout")
+                    // If you need to support GET requests specifically:
+                    // .logoutRequestMatcher(new AntPathRequestMatcher("/v1/public/logout", "GET"))
+                    .addLogoutHandler(logoutHandler)
+                    .invalidateHttpSession(true)
+                    .clearAuthentication(true)
+                    .deleteCookies("JSESSIONID")
+                    .logoutSuccessHandler((request, response, authentication) -> {
+                        log.info("apiResourceServerFilterChain - logout - logoutSuccessHandler");
+                        response.setStatus(HttpServletResponse.SC_OK);
+                    })
+//                    .logoutUrl("/v1/public/logout")
+////                    .logoutUrl("/logout")
+//                    .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.OK))
+//                    .deleteCookies("JSESSIONID")
+            )
+;
 
         return http.build();
     }

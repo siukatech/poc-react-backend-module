@@ -5,6 +5,7 @@ import com.siukatech.poc.react.backend.module.core.business.dto.UserDossierDto;
 import com.siukatech.poc.react.backend.module.core.global.config.AppCoreProp;
 import com.siukatech.poc.react.backend.module.core.global.helper.UserDtoTestDataHelper;
 import com.siukatech.poc.react.backend.module.core.security.evaluator.RbacPermissionControlEvaluator;
+import com.siukatech.poc.react.backend.module.core.security.evaluator.RlacResourceCheckEvaluator;
 import com.siukatech.poc.react.backend.module.core.security.model.MyAuthenticationToken;
 import com.siukatech.poc.react.backend.module.core.security.provider.AuthorizationDataProvider;
 import com.siukatech.poc.react.backend.module.core.web.advice.helper.EncryptedBodyAdviceHelper;
@@ -51,6 +52,8 @@ public abstract class AbstractWebTests extends AbstractUnitTests {
     protected AppCoreProp appCoreProp;
     @MockBean
     protected RbacPermissionControlEvaluator rbacPermissionControlEvaluator;
+    @MockBean
+    protected RlacResourceCheckEvaluator rlacResourceCheckEvaluator;
 //    @MockBean
 //    protected Tracer tracer;
     @MockBean

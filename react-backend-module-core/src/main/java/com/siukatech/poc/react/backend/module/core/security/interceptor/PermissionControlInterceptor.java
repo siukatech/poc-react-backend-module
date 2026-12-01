@@ -1,9 +1,12 @@
 package com.siukatech.poc.react.backend.module.core.security.interceptor;
 
 import com.siukatech.poc.react.backend.module.core.security.annotation.PermissionControl;
+import com.siukatech.poc.react.backend.module.core.security.annotation.ResourceCheck;
 import com.siukatech.poc.react.backend.module.core.security.evaluator.RbacPermissionControlEvaluator;
+import com.siukatech.poc.react.backend.module.core.security.evaluator.RlacResourceCheckEvaluator;
 import com.siukatech.poc.react.backend.module.core.security.exception.PermissionControlExceptionRec;
 import com.siukatech.poc.react.backend.module.core.security.exception.PermissionControlNotFoundException;
+import com.siukatech.poc.react.backend.module.core.security.extractor.HandlerMethodArgsExtractor;
 import com.siukatech.poc.react.backend.module.core.security.model.MyAuthenticationToken;
 import com.siukatech.poc.react.backend.module.core.security.model.MyGrantedAuthority;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,7 +23,6 @@ import org.springframework.web.servlet.ModelAndView;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -33,9 +35,13 @@ import java.util.Objects;
 public class PermissionControlInterceptor implements HandlerInterceptor {
 
     private final RbacPermissionControlEvaluator rbacPermissionControlEvaluator;
+    private final RlacResourceCheckEvaluator rlacResourceCheckEvaluator;
 
-    public PermissionControlInterceptor(RbacPermissionControlEvaluator rbacPermissionControlEvaluator) {
+    public PermissionControlInterceptor(
+            RbacPermissionControlEvaluator rbacPermissionControlEvaluator
+            , RlacResourceCheckEvaluator rlacResourceCheckEvaluator) {
         this.rbacPermissionControlEvaluator = rbacPermissionControlEvaluator;
+        this.rlacResourceCheckEvaluator = rlacResourceCheckEvaluator;
     }
 
     @Override
@@ -138,12 +144,22 @@ public class PermissionControlInterceptor implements HandlerInterceptor {
         permissionControl = permissionControlAnnotationByUtil;
 //        permissionControl = permissionControlAnnotationByMethod;
 
-//        if (isPublic) {
-//            // nothing to do with PublicController
-//        }
-//        else {
-//        hasPrivilege = this.rbacPermissionControlEvaluator.evaluate(permissionControl, myAuthenticationToken);
-        if (Objects.isNull(permissionControl)) {
+        if (Objects.nonNull(permissionControl)) {
+//            if (isPublic) {
+//                // nothing to do with PublicController
+//            }
+//            else {
+//            hasPrivilege = this.rbacPermissionControlEvaluator.evaluate(permissionControl, myAuthenticationToken);
+            //
+//            ResourceCheck resourceCheck = permissionControl.resourceCheck();
+//            Object[] args = HandlerMethodArgsExtractor.resolveArgsFromHandlerMethod(handlerMethod);
+//            String controllerName = handlerMethod.getBeanType().getSimpleName();
+//            this.rlacResourceCheckEvaluator.evaluate(resourceCheck, args, permissionControl, authentication, controllerName, methodName);
+            //
+            //
+            hasPrivilege = true;
+        }
+        else {
             PermissionControlExceptionRec permissionControlExceptionRec = new PermissionControlExceptionRec(
                     authentication
                     , beanName, methodName
@@ -154,9 +170,6 @@ public class PermissionControlInterceptor implements HandlerInterceptor {
                     , (mga) -> {}
             );
             throw PermissionControlNotFoundException.toPermissionControlNotFoundException(permissionControlExceptionRec);
-        }
-        else {
-            hasPrivilege = true;
         }
 //        }
         return hasPrivilege;

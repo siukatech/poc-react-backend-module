@@ -12,4 +12,8 @@ public interface CoreSecurityConstants {
         String VIEW = "view";
     }
 
+    interface ClientRegistrationId {
+        String REGISTRATION_ID_KEYCLOAK = "keycloak";
+    }
+
 }

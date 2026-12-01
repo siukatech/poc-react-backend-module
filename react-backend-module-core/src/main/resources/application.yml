@@ -50,6 +50,7 @@
 #            jwk-set-uri: ${oauth2-client-keycloak}/realms/${client-realm}/protocol/openid-connect/certs
 #            user-name-attribute: preferred_username
 ##            user-info-authentication-method:
+#            revoke-uri: ${oauth2-client-keycloak}/realms/${client-realm}/protocol/openid-connect/revoke
 #
 #      resource-server:
 ##        jwt:
@@ -64,6 +65,10 @@
 #            introspection-uri: ${oauth2-client-keycloak}/realms/${client-realm}/protocol/openid-connect/token/introspect
 ##              client-id: client
 ##              client-secret: secret
+#
+#      logout:
+#        handler: keycloak
+#
 #
 ##  # Doesnt work for java 8 date types
 ##  jackson:
@@ -90,6 +95,7 @@
 #
 #
 #app:
+#  application-id: my-app
 #  host-name: --
 #  api:
 #    my-user-info: /v1/protected/my/user-info

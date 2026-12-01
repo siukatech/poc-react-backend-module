@@ -294,7 +294,9 @@ public class AuthService {
     }
 
     public HttpStatusCode doAuthLogout(String logoutApi) throws URISyntaxException {
-        ResponseEntity<Map> responseEntity = this.oauth2ClientRestTemplate.getForEntity(new URI(logoutApi), Map.class);
+        ResponseEntity<Map> responseEntity = null;
+        responseEntity = this.oauth2ClientRestTemplate.getForEntity(new URI(logoutApi), Map.class);
+//        responseEntity = ResponseEntity.ok(new HashMap<String, String>());
         Map<String, String> map = responseEntity.getBody();
         log.debug("doAuthLogout - map: [{}], responseEntity: [{}]"
                 , map, responseEntity);

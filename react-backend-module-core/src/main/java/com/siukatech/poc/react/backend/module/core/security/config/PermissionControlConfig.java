@@ -2,7 +2,9 @@ package com.siukatech.poc.react.backend.module.core.security.config;
 
 import com.siukatech.poc.react.backend.module.core.security.aop.PermissionControlAspect;
 import com.siukatech.poc.react.backend.module.core.security.evaluator.DefaultRbacPermissionControlEvaluator;
+import com.siukatech.poc.react.backend.module.core.security.evaluator.DefaultRlacResourceCheckEvaluator;
 import com.siukatech.poc.react.backend.module.core.security.evaluator.RbacPermissionControlEvaluator;
+import com.siukatech.poc.react.backend.module.core.security.evaluator.RlacResourceCheckEvaluator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.ApplicationContext;
@@ -22,17 +24,31 @@ public class PermissionControlConfig {
     @Bean
     @ConditionalOnMissingBean(value = {RbacPermissionControlEvaluator.class})
     public RbacPermissionControlEvaluator rbacPermissionControlEvaluator() {
-        RbacPermissionControlEvaluator rbacPermissionControlEvaluator = new DefaultRbacPermissionControlEvaluator();
+        RbacPermissionControlEvaluator rbacPermissionControlEvaluator =
+                new DefaultRbacPermissionControlEvaluator();
         return rbacPermissionControlEvaluator;
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(value = {RlacResourceCheckEvaluator.class})
+    public RlacResourceCheckEvaluator rlacResourceCheckEvaluator(
+            ApplicationContext applicationContext
+    ) {
+        RlacResourceCheckEvaluator rlacResourceCheckEvaluator =
+                new DefaultRlacResourceCheckEvaluator(
+                        applicationContext
+                );
+        return rlacResourceCheckEvaluator;
     }
 
 //    @Lazy
     @Bean
     public PermissionControlAspect permissionControlAspect(
             RbacPermissionControlEvaluator rbacPermissionControlEvaluator
-            , ApplicationContext applicationContext
+            , RlacResourceCheckEvaluator rlacResourceCheckEvaluator
     ) {
-        return new PermissionControlAspect(rbacPermissionControlEvaluator, applicationContext);
+        return new PermissionControlAspect(
+                rbacPermissionControlEvaluator, rlacResourceCheckEvaluator);
 //        return new PermissionControlAspect();
     }
 
