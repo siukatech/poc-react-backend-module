@@ -2,7 +2,7 @@
 # React-backend-module
 This is a lib-project for other microservices (ms-projects) to import.  
 OAuth2 is integrated for the SSO with Keycloak as the development identity provider (IdP) server.  
-End-to-End-Encryption (E2EE) is also introduced in this project.  
+Application-Level Payload Encryption (ALPE) is also introduced in this project.  
 
 
 
@@ -390,10 +390,10 @@ The concept is doing `@Import` with those `@Configuration` classes.
 
 
 
-# End-to-End-Encryption (E2EE)
-Besides the annotation control, I am trying the end-to-end-encryption (E2EE) in this project by using the `EncryptedController` annotation.  
+# Application-Level Payload Encryption (ALPE)
+Besides the annotation control, I am trying the end-to-end-encryption (ALPE) in this project by using the `EncryptedController` annotation.  
 Two encryption algorithms are used for the solution.
-- RSA with key-size 2048 bytes
+- RSA with key-size 2048 bits
 - AES (AES/CBC/PKCS5Padding) with secret-size 32 bytes = 256 bits
 
 
@@ -449,7 +449,7 @@ https://mermaid.js.org/syntax/sequenceDiagram.html
 
 ```mermaid
 ---
-title: E2EE sequence diagram
+title: ALPE sequence diagram
 ---
 sequenceDiagram
     

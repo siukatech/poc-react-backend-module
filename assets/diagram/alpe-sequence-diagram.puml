@@ -1,4 +1,4 @@
-@startuml E2EE
+@startuml ALPE
     autonumber
 
     participant AxiosInterceptor as "frontend: \nAxiosInterceptor"
