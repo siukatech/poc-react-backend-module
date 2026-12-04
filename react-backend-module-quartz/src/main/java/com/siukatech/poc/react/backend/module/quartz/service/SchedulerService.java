@@ -57,7 +57,7 @@ public class SchedulerService {
         return triggerList;
     }
 
-    public List<JobKey> getJobList() throws SchedulerException {
+    public List<JobKey> getJobKeyList() throws SchedulerException {
         List<JobKey> jobKeyList = new ArrayList<>();
         // 1. Get all job group names from all groups
         List<String> jobGroupNameList = this.scheduler.getJobGroupNames();
@@ -70,6 +70,21 @@ public class SchedulerService {
             jobKeyList.addAll(jobKeySet);
         }
         return jobKeyList;
+    }
+
+    public List<JobDetail> getJobDetailList() throws SchedulerException {
+        List<JobDetail> jobDetailList = new ArrayList<>();
+        // 1. Get all job group names from all groups
+        List<String> jobGroupNameList = this.scheduler.getJobGroupNames();
+        for (String groupName : jobGroupNameList) {
+            Set<JobKey> jobKeySet = this.scheduler.getJobKeys(GroupMatcher.jobGroupEquals(groupName));
+            for (JobKey jobKey : jobKeySet) {
+                JobDetail jobDetail = this.scheduler.getJobDetail(jobKey);
+                // Process details here
+                jobDetailList.add(jobDetail);
+            }
+        }
+        return jobDetailList;
     }
 
 }

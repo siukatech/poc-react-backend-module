@@ -23,7 +23,7 @@ public class QuartzCachingConfig {
 
     @ConditionalOnProperty(prefix = "spring.cache", name = "type", havingValue = "ehcache")
     @Bean
-    public CacheManagerReconfigurer userEhcacheCacheManagerReconfigurer(
+    public CacheManagerReconfigurer quartzEhcacheCacheManagerReconfigurer(
             CacheManager cacheManager, MutableConfiguration<String, Object> mutableConfiguration) {
         CacheManagerReconfigurer cacheManagerReconfigurer = new CacheManagerReconfigurer();
         cacheManagerReconfigurer.configure(cacheManager, mutableConfiguration
