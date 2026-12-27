@@ -391,7 +391,7 @@ The concept is doing `@Import` with those `@Configuration` classes.
 
 
 # Application-Level Payload Encryption (ALPE)
-Besides the annotation control, I am trying the end-to-end-encryption (ALPE) in this project by using the `EncryptedController` annotation.  
+Besides the annotation control, I am trying the ~~`End-to-End-Encryption` (E2EE)~~ `app-level-payload-encryption` (ALPE) in this project by using the `EncryptedController` annotation.  
 Two encryption algorithms are used for the solution.
 - RSA with key-size 2048 bits
 - AES (AES/CBC/PKCS5Padding) with secret-size 32 bytes = 256 bits
