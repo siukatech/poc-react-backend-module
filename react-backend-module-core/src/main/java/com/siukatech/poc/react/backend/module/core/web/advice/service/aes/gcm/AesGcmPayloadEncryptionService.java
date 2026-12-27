@@ -5,6 +5,7 @@ import com.siukatech.poc.react.backend.module.core.util.EncryptionUtils;
 import com.siukatech.poc.react.backend.module.core.web.advice.service.AbstractPayloadEncryptionService;
 import com.siukatech.poc.react.backend.module.core.web.advice.service.EncryptionConstants;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -58,8 +59,14 @@ public class AesGcmPayloadEncryptionService extends AbstractPayloadEncryptionSer
     public byte[] decryptData(String encryptedAesContent, AesGcmEncryptedInfo encryptedInfo) throws Exception {
         byte[] decryptedAesContentData = null;
         String decryptedAesContentStr = null;
-        if (encryptedAesContent != null) {
+        boolean isNotEmptyEncryptedAesContent = StringUtils.isNotEmpty(encryptedAesContent);
+        if (isNotEmptyEncryptedAesContent) {
             byte[] encryptedAesData = Base64.getDecoder().decode(encryptedAesContent);
+            log.debug("decryptData - encryptedAesData.length: [{}], EncryptionUtils.AES_GCM_IV_LENGTH + 16: [{}]"
+                    , encryptedAesData.length, (EncryptionUtils.AES_GCM_IV_LENGTH + 16));
+            if (encryptedAesData.length < EncryptionUtils.AES_GCM_IV_LENGTH + 16) {
+                throw new IllegalArgumentException("Invalid AES-GCM payload length");
+            }
             byte[] reqIv = Arrays.copyOfRange(encryptedAesData, 0, EncryptionUtils.AES_GCM_IV_LENGTH);
             byte[] cipherTextWithTag = Arrays.copyOfRange(
                     encryptedAesData, EncryptionUtils.AES_GCM_IV_LENGTH, encryptedAesData.length
@@ -73,6 +80,7 @@ public class AesGcmPayloadEncryptionService extends AbstractPayloadEncryptionSer
         }
         log.debug("decryptData - decryptedAesContentStr: [" + decryptedAesContentStr
                 + "], decryptedAesContentData.length: [" + (decryptedAesContentData == null ? "NULL" : decryptedAesContentData.length)
+                + "], isNotEmptyEncryptedAesContent: [" + isNotEmptyEncryptedAesContent
                 + "], encryptedAesContent: [" + (encryptedAesContent == null ? "NULL" : "NOT-NULL")
                 + "]");
         return decryptedAesContentData;

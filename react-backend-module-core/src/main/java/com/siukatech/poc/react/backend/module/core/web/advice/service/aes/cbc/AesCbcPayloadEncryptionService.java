@@ -5,6 +5,7 @@ import com.siukatech.poc.react.backend.module.core.util.EncryptionUtils;
 import com.siukatech.poc.react.backend.module.core.web.advice.service.AbstractPayloadEncryptionService;
 import com.siukatech.poc.react.backend.module.core.web.advice.service.EncryptionConstants;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -48,7 +49,8 @@ public class AesCbcPayloadEncryptionService extends AbstractPayloadEncryptionSer
     public byte[] decryptData(String encryptedAesContent, AesCbcEncryptedInfo encryptedInfo) throws Exception {
         byte[] decryptedAesContentData = null;
         String decryptedAesContentStr = null;
-        if (encryptedAesContent != null) {
+        boolean isNotEmptyEncryptedAesContent = StringUtils.isNotEmpty(encryptedAesContent);
+        if (isNotEmptyEncryptedAesContent) {
             decryptedAesContentData = EncryptionUtils.decryptWithAesCbcSecret(
                     Base64.getDecoder().decode(encryptedAesContent)
                     , Base64.getDecoder().decode(encryptedInfo.key())
@@ -58,6 +60,7 @@ public class AesCbcPayloadEncryptionService extends AbstractPayloadEncryptionSer
         }
         log.debug("decryptData - decryptedAesContentStr: [" + decryptedAesContentStr
                 + "], decryptedAesContentData.length: [" + (decryptedAesContentData == null ? "NULL" : decryptedAesContentData.length)
+                + "], isNotEmptyEncryptedAesContent: [" + isNotEmptyEncryptedAesContent
                 + "], encryptedAesContent: [" + (encryptedAesContent == null ? "NULL" : "NOT-NULL")
                 + "]");
         return decryptedAesContentData;
