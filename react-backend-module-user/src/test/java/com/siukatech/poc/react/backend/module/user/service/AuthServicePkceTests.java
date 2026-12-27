@@ -115,6 +115,7 @@ public class AuthServicePkceTests extends AbstractUnitTests {
 //        myKeyDto.setName("App User 01");
 //        myKeyDto.setPublicKey("public-key");
 //        myKeyDto.setPrivateKey("private-key");
+        myKeyDto.setEncAlg(this.appCorePropForTests.getEncryption().getAlgorithm());
         String privateKeyBase64 = Base64.getEncoder().encodeToString(keyPair.getPrivate().getEncoded());
         String publicKeyBase64 = Base64.getEncoder().encodeToString(keyPair.getPublic().getEncoded());
         myKeyDto.setPrivateKey(privateKeyBase64);

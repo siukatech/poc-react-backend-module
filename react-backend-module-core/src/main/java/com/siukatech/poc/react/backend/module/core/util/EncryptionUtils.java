@@ -15,6 +15,7 @@ import java.security.spec.EncodedKeySpec;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
+import java.util.Objects;
 
 
 /**
@@ -31,11 +32,25 @@ public class EncryptionUtils {
     public static final String TRANSFORMATION_AES_CBC_PKCS5PADDING = "AES/CBC/PKCS5Padding";
     public static final String TRANSFORMATION_AES_ECB_PKCS5PADDING = "AES/ECB/PKCS5Padding";
     public static final String TRANSFORMATION_AES_GCM_NOPADDING = "AES/GCM/NoPadding";
-    public static final Integer AES_GCM_SECRET_LENGTH_MIN = 16;
+    public static final Integer AES_CBC_SECRET_LENGTH_MIN = 32;
+    public static final Integer AES_CBC_IV_LENGTH = 16;
+    public static final Integer AES_CBC_SALT_LENGTH = 16;
+    public static final Integer AES_GCM_SECRET_LENGTH = 32;
+    public static final Integer AES_GCM_IV_LENGTH = 12;
     public static final String HASHING_ALGORITHM_SHA_512 = "SHA-512";
     public static final String HASHING_ALGORITHM_SHA_265 = "SHA-256";
     public static final String HASHING_ALGORITHM_MD5 = "MD5";
 
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
+    public static byte[] generateRandomBytes(int length) {
+        if (length <= 0) {
+            throw new IllegalArgumentException("Length must be greater than zero");
+        }
+        byte[] bytes = new byte[length];
+        SECURE_RANDOM.nextBytes(bytes);
+        return bytes;
+    }
 
     /**
      * Reference:
@@ -45,9 +60,7 @@ public class EncryptionUtils {
      * @return
      */
     public static String generateRandomToken(int length) {
-        SecureRandom secureRandom = new SecureRandom();
-        byte[] bytes = new byte[length];
-        secureRandom.nextBytes(bytes);
+        byte[] bytes = generateRandomBytes(length);
         Base64.Encoder encoder = Base64.getEncoder().withoutPadding();
         String tokenStr = encoder.encodeToString(bytes);
         return tokenStr;
@@ -55,15 +68,15 @@ public class EncryptionUtils {
 
     public static KeyPair generateRsaKeyPair() throws NoSuchAlgorithmException {
         KeyPairGenerator keyGen = KeyPairGenerator.getInstance(ALGORITHM_RSA);
-        SecureRandom secureRandom = new SecureRandom();
         //1024 bit long key
         //keyGen.initialize(1024);
-        keyGen.initialize(2048, secureRandom);
+        keyGen.initialize(2048, SECURE_RANDOM);
         //generating RSA key pair (public and private)
         return keyGen.genKeyPair();
     }
 
     public static PublicKey getRsaPublicKey(String base64PublicKey) throws Exception {
+        log.debug("getRsaPrivateKey - base64PublicKey: [" + base64PublicKey + "]");
         byte[] publicKey = Base64.getDecoder().decode(base64PublicKey);
         EncodedKeySpec keySpec = new X509EncodedKeySpec(publicKey);
         KeyFactory keyFactory = KeyFactory.getInstance(ALGORITHM_RSA);
@@ -124,25 +137,33 @@ public class EncryptionUtils {
      * Reference:
      * https://www.javainterviewpoint.com/java-aes-256-gcm-encryption-and-decryption/
      *
-     * @param str
      * @param secret
-     * @param iv
+     * @param len
      * @return
      * @throws Exception
      */
     private static void assertSecretLength(byte[] secret, int len) {
         // secret length MUST be a multiple of 16, like 16, 32, 48
-        assert (secret.length % len == 0);
+//        assert (secret.length % len == 0);
+        if (secret == null || secret.length != len) {
+            throw new IllegalArgumentException("AES secret.length [%s] must be exactly [%s] bytes"
+                    .formatted(
+                            (Objects.isNull(secret)?"NULL":String.valueOf(secret.length))
+                            , String.valueOf(len))
+            );
+        }
     }
+
     public static byte[] encryptWithAesGcmSecret(String str, byte[] secret, byte[] iv) throws Exception {
-        assertSecretLength(secret, AES_GCM_SECRET_LENGTH_MIN);
+        assertSecretLength(secret, AES_GCM_SECRET_LENGTH);
         Cipher cipher = Cipher.getInstance(TRANSFORMATION_AES_GCM_NOPADDING);
         cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(secret, ALGORITHM_AES)
                 , new GCMParameterSpec(16 * 8, iv));
         return cipher.doFinal(str.getBytes(StandardCharsets.UTF_8));
     }
+
     public static byte[] decryptWithAesGcmSecret(byte[] data, byte[] secret, byte[] iv) throws Exception {
-        assertSecretLength(secret, AES_GCM_SECRET_LENGTH_MIN);
+        assertSecretLength(secret, AES_GCM_SECRET_LENGTH);
         Cipher cipher = Cipher.getInstance(TRANSFORMATION_AES_GCM_NOPADDING);
         cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(secret, ALGORITHM_AES)
                 , new GCMParameterSpec(16 * 8, iv));
@@ -173,9 +194,7 @@ public class EncryptionUtils {
         // https://commons.apache.org/proper/commons-codec/
         // Import the Base64 class.
         // import org.apache.commons.codec.binary.Base64;
-        SecureRandom sr = new SecureRandom();
-        byte[] code = new byte[32];
-        sr.nextBytes(code);
+        byte[] code = generateRandomBytes(32);
         String verifier = Base64.getUrlEncoder().withoutPadding().encodeToString(code);
         return verifier;
     }

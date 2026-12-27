@@ -17,5 +17,6 @@ public class UserDto extends AbstractDto {
     private LocalDateTime createdDatetime;
     private String lastModifiedBy;
     private LocalDateTime lastModifiedDatetime;
+    private String encAlg;
 }
 

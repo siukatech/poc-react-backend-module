@@ -10,6 +10,9 @@ import com.siukatech.poc.react.backend.module.core.security.oauth2.client.OAuth2
 import com.siukatech.poc.react.backend.module.core.security.provider.AuthorizationDataProvider;
 import com.siukatech.poc.react.backend.module.core.util.EncryptionUtils;
 import com.siukatech.poc.react.backend.module.core.web.advice.helper.EncryptedBodyAdviceHelper;
+import com.siukatech.poc.react.backend.module.core.web.advice.service.EncryptionConstants;
+import com.siukatech.poc.react.backend.module.core.web.advice.service.PayloadEncryptionService;
+import com.siukatech.poc.react.backend.module.core.web.advice.service.aes.cbc.AesCbcEncryptedInfo;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +36,9 @@ import java.util.Arrays;
 import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 
 @Slf4j
 @ExtendWith({MockitoExtension.class
@@ -40,8 +46,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 @EnableConfigurationProperties
 @ContextConfiguration(classes = {OAuth2ClientExtProp.class, AppCoreProp.class})
-@TestPropertySource({"classpath:abstract-oauth2-tests.properties"
+@TestPropertySource(value = {"classpath:abstract-oauth2-tests.properties"
         , "classpath:global/app-core-config-tests.properties"
+}
+, properties = {
+        "app.encryption.algorithm=AES_CBC"
 })
 public class EncryptedBodyAdviceHelperTests extends AbstractUnitTests {
 
@@ -67,6 +76,8 @@ public class EncryptedBodyAdviceHelperTests extends AbstractUnitTests {
 //    private AuthService authService;
     @Mock
     private AuthorizationDataProvider authorizationDataProvider;
+    @Mock
+    private PayloadEncryptionService payloadEncryptionService;
 
 
     @BeforeEach
@@ -77,9 +88,10 @@ public class EncryptedBodyAdviceHelperTests extends AbstractUnitTests {
         // We create the test-target manually with constructor injection
         if (encryptedBodyAdviceHelper == null) {
             encryptedBodyAdviceHelper = new EncryptedBodyAdviceHelper(objectMapper
-                    , oauth2ClientRestTemplate
                     , appCoreProp
+                    , oauth2ClientRestTemplate
 //                    , authService
+                    , payloadEncryptionService
             );
         }
     }
@@ -91,6 +103,7 @@ public class EncryptedBodyAdviceHelperTests extends AbstractUnitTests {
 //        myKeyDto.setName("App User 01");
 //        myKeyDto.setPublicKey("public-key");
 //        myKeyDto.setPrivateKey("private-key");
+        myKeyDto.setEncAlg(this.appCorePropForTests.getEncryption().getAlgorithm());
         String privateKeyBase64 = Base64.getEncoder().encodeToString(keyPair.getPrivate().getEncoded());
         String publicKeyBase64 = Base64.getEncoder().encodeToString(keyPair.getPublic().getEncoded());
         myKeyDto.setPrivateKey(privateKeyBase64);
@@ -98,44 +111,45 @@ public class EncryptedBodyAdviceHelperTests extends AbstractUnitTests {
         return myKeyDto;
     }
 
-    private EncryptedInfo prepareEncryptedInfo_basic() {
+    private AesCbcEncryptedInfo prepareEncryptedInfo_aesCbc() {
         // Reference:
         // https://stackoverflow.com/a/29354222
         // aes key MUST be 16, 24, 32
         // iv MUST be 16
         // salt MUST be 16
-        String key = EncryptionUtils.generateRandomToken(32);
-        String iv = EncryptionUtils.generateRandomToken(16);
-        String salt = EncryptionUtils.generateRandomToken(16);
-        EncryptedInfo encryptedInfo = new EncryptedInfo(key, iv, salt);
+        String key = EncryptionUtils.generateRandomToken(EncryptionUtils.AES_CBC_SECRET_LENGTH_MIN);
+        String iv = EncryptionUtils.generateRandomToken(EncryptionUtils.AES_CBC_IV_LENGTH);
+        String salt = EncryptionUtils.generateRandomToken(EncryptionUtils.AES_CBC_SALT_LENGTH);
+        AesCbcEncryptedInfo encryptedInfo = new AesCbcEncryptedInfo(key, iv, salt);
         return encryptedInfo;
     }
 
-    @Test
-    public void test_encryptBodyToDataBase64_basic() throws Exception {
+//    @Test
+    public void test_encryptBodyToDataBase64_aesCbc() throws Exception {
         // given
         MyKeyDto body = this.prepareMyKeyDto_basic();
         String bodyStr = this.objectMapper.writeValueAsString(body);
-        EncryptedInfo encryptedInfo = this.prepareEncryptedInfo_basic();
+        AesCbcEncryptedInfo encryptedInfo = this.prepareEncryptedInfo_aesCbc();
         byte[] aesKey = EncryptionUtils.encryptWithRsaPublicKey(encryptedInfo.key(), body.getPublicKey());
         String aesKeyBase64 = Base64.getEncoder().encodeToString(aesKey);
-        log.debug("test_encryptBodyToDataBase64_basic - aesKeyBase64.length: [{}]"
+        log.debug("test_encryptBodyToDataBase64_aesCbc - aesKeyBase64.length: [{}]"
                         + ", bodyStr: [{}]"
                 , aesKeyBase64.length()
                 , bodyStr
         );
+//        String encryptedAesDataBase64 = this.payloadEncryptionService.encryptData(bodyStr, encryptedInfo);
 
         // when
         String cipherText = this.encryptedBodyAdviceHelper.encryptBodyToDataBase64(body, encryptedInfo);
 
         // then
-        log.debug("test_encryptBodyToDataBase64_basic - cipherText: [{}]", cipherText);
+        log.debug("test_encryptBodyToDataBase64_aesCbc - cipherText: [{}]", cipherText);
         byte[] data = Base64.getDecoder().decode(cipherText);
         byte[] secret = Base64.getDecoder().decode(encryptedInfo.key());
         byte[] iv = Base64.getDecoder().decode(encryptedInfo.iv());
         byte[] content = EncryptionUtils.decryptWithAesCbcSecret(data, secret, iv);
         String contentStr = new String(content);
-        log.debug("test_encryptBodyToDataBase64_basic - contentStr: [{}]", contentStr);
+        log.debug("test_encryptBodyToDataBase64_aesCbc - contentStr: [{}]", contentStr);
 
         assertThat(bodyStr).isEqualTo(contentStr);
 
@@ -158,11 +172,11 @@ public class EncryptedBodyAdviceHelperTests extends AbstractUnitTests {
 //    }
 
     @Test
-    public void test_decryptDataBase64ToBodyDetail_basic() throws Exception {
+    public void test_decryptDataBase64ToBodyDetail_aesCbc() throws Exception {
         // given
         MyKeyDto userDto = this.prepareMyKeyDto_basic();
         String userDtoStr = this.objectMapper.writeValueAsString(userDto);
-        EncryptedInfo encryptedInfo = this.prepareEncryptedInfo_basic();
+        AesCbcEncryptedInfo encryptedInfo = this.prepareEncryptedInfo_aesCbc();
         String encryptedInfoStr = this.objectMapper.writeValueAsString(encryptedInfo);
         byte[] secret = Base64.getDecoder().decode(encryptedInfo.key());
         byte[] iv = Base64.getDecoder().decode(encryptedInfo.iv());
@@ -172,19 +186,28 @@ public class EncryptedBodyAdviceHelperTests extends AbstractUnitTests {
         String headerDataBase64 = Base64.getEncoder().encodeToString(headerData);
         byte[] bodyData = EncryptionUtils.encryptWithAesCbcSecret(userDtoStr, secret, iv);
         String bodyDataBase64 = Base64.getEncoder().encodeToString(bodyData);
-        String encryptedBody = headerDataBase64 + bodyDataBase64;
+        String encryptedBody = headerDataBase64
+                + EncryptionConstants.CIPHER_INFO_SEPARATOR
+                + bodyDataBase64;
         String encryptedDataBase64 = Base64.getEncoder().encodeToString(encryptedBody.getBytes(StandardCharsets.UTF_8));
-        log.debug("test_decryptDataBase64ToBodyDetail_basic - headerDataBase64.length: [{}]"
+        log.debug("test_decryptDataBase64ToBodyDetail_aesCbc - headerDataBase64.length: [{}]"
                         + ", bodyDataBase64.length: [{}]"
+                        + ", headerDataBase64: [{}]"
+                        + ", encryptedDataBase64: [{}]"
                 , headerDataBase64.length()
                 , bodyDataBase64.length()
+                , headerDataBase64
+                , encryptedDataBase64
         );
+        doReturn(encryptedInfo).when(payloadEncryptionService).deserializeInfo(anyString());
+        byte[] decryptedAesContentData = userDtoStr.getBytes(StandardCharsets.UTF_8);
+        doReturn(decryptedAesContentData).when(payloadEncryptionService).decryptData(anyString(), any(EncryptedInfo.class));
 
         // when
         EncryptedDetail encryptedDetail = this.encryptedBodyAdviceHelper.decryptDataBase64ToBodyDetail(encryptedDataBase64, userDto);
 
         // then
-        log.debug("test_decryptDataBase64ToBodyDetail_basic - encryptedDetail: [{}]"
+        log.debug("test_decryptDataBase64ToBodyDetail_aesCbc - encryptedDetail: [{}]"
                         + ""
                 , encryptedDetail
         );

@@ -1,12 +1,13 @@
 package com.siukatech.poc.react.backend.module.user.service;
 
 import com.siukatech.poc.react.backend.module.core.AbstractUnitTests;
-import com.siukatech.poc.react.backend.module.core.business.dto.UserDto;
-import com.siukatech.poc.react.backend.module.core.business.dto.UserPermissionDto;
-import com.siukatech.poc.react.backend.module.core.business.dto.UserViewDto;
+import com.siukatech.poc.react.backend.module.core.business.dto.*;
+import com.siukatech.poc.react.backend.module.core.global.config.AppCoreProp;
+import com.siukatech.poc.react.backend.module.core.web.advice.service.EncryptionConstants;
 import com.siukatech.poc.react.backend.module.user.entity.UserEntity;
 import com.siukatech.poc.react.backend.module.user.entity.UserPermissionEntity;
 import com.siukatech.poc.react.backend.module.user.entity.UserViewEntity;
+import com.siukatech.poc.react.backend.module.user.global.helper.UserEntityTestDataHelper;
 import com.siukatech.poc.react.backend.module.user.repository.UserPermissionRepository;
 import com.siukatech.poc.react.backend.module.user.repository.UserRepository;
 import com.siukatech.poc.react.backend.module.user.repository.UserViewRepository;
@@ -15,13 +16,20 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 import org.modelmapper.convention.MatchingStrategies;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.TestPropertySource;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -53,6 +61,11 @@ public class UserServiceTests extends AbstractUnitTests {
     private UserPermissionRepository userPermissionRepository;
     @Mock
     private UserViewRepository userViewRepository;
+    @Spy
+    private AppCoreProp appCoreProp = prepAppCoreProp();
+
+    public UserServiceTests() throws Exception {
+    }
 
 //    @TestConfiguration
 //    public static class TestConfig {
@@ -79,7 +92,9 @@ public class UserServiceTests extends AbstractUnitTests {
     }
 
     @BeforeEach
-    public void setup() {
+    public void setup() throws Exception {
+        log.debug("setup");
+
 //        // get Logback Logger
 //        Logger log = (Logger) LoggerFactory.getLogger(this.getClass());
 //
@@ -102,12 +117,19 @@ public class UserServiceTests extends AbstractUnitTests {
 //            modelMapper.getConfiguration().setAmbiguityIgnored(true);
             modelMapper.getConfiguration().setMatchingStrategy(MatchingStrategies.STRICT);
         }
-        log.debug("setup");
     }
 
     @AfterEach()
-    public void teardown() {
+    public void teardown() throws Exception {
         log.debug("teardown");
+    }
+
+    private AppCoreProp prepAppCoreProp() throws Exception {
+        return new Binder(
+                new MapConfigurationPropertySource(
+                        Map.of("app.encryption.algorithm", EncryptionConstants.ALGORITHM_AES_CBC)
+                )
+        ).bind("app", AppCoreProp.class).orElseThrow(() -> new Exception("prepAppCoreProp"));
     }
 
     private List<UserPermissionEntity> prepareUserPermissions_basic() {
@@ -193,6 +215,45 @@ public class UserServiceTests extends AbstractUnitTests {
 
         // then / verify
         assertThat(userViewDtoActual.getUserId()).isEqualTo("app-user-01");
+    }
+
+    @Test
+    public void test_findKeyByUserId_basic() {
+        // given
+        UserEntity userEntity = this.prepareUserEntity_basic();
+        when(this.userRepository.findByUserId(anyString())).thenReturn(Optional.of(userEntity));
+
+        // when
+        MyKeyDto myKeyDto = this.userService.findKeyByUserId("app-user-01");
+
+        // then / verify
+        assertThat(myKeyDto.getUserId()).isEqualTo("app-user-01");
+        log.debug("test_findKeyByUserId_basic - myKeyDto.getEncAlg: [{}]", myKeyDto.getEncAlg());
+    }
+
+    @Test
+    public void test_findDossierByUserIdAndApplicationId_basic() {
+        // given
+        UserEntity userEntity = this.prepareUserEntity_basic();
+        when(this.userRepository.findByUserId(anyString())).thenReturn(Optional.of(userEntity));
+        List<UserPermissionEntity> userPermissionEntityListTemp = prepareUserPermissions_basic();
+        when(this.userPermissionRepository.findByUserIdAndApplicationId(anyString(), anyString())).thenReturn(userPermissionEntityListTemp);
+//        doReturn(userPermissionEntityListTemp).when(userPermissionRepository).findByUserIdAndApplicationId(anyString(), anyString());
+        log.info("test_findDossierByUserIdAndApplicationId_basic - modelMapper.getConfiguration: [{}]"
+                , modelMapper.getConfiguration());
+
+        // when
+        UserDossierDto userDossierDto = this.userService.findDossierByUserIdAndApplicationId("app-user-01", "frontend-app");
+
+        // then / verify
+        assertThat(userDossierDto.getUserDto()).isNotNull();
+        assertThat(userDossierDto.getUserDto().getUserId()).isEqualTo("app-user-01");
+        assertThat(userDossierDto.getMyKeyDto()).isNotNull();
+        assertThat(userDossierDto.getMyKeyDto().getUserId()).isEqualTo("app-user-01");
+        assertThat(userDossierDto.getMyKeyDto().getEncAlg()).isEqualTo(EncryptionConstants.ALGORITHM_AES_CBC);
+        assertThat(userDossierDto.getUserPermissionList()).isNotNull();
+        assertThat(userDossierDto.getUserPermissionList().get(0).getUserId()).isEqualTo("app-user-01");
+        assertThat(userDossierDto.getUserPermissionList().get(0).getApplicationId()).isEqualTo("frontend-app");
     }
 
 }

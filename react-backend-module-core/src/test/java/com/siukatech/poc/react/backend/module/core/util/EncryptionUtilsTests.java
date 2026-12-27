@@ -157,7 +157,7 @@ public class EncryptionUtilsTests extends AbstractUnitTests {
 
     @Test
     void test_cryptoUtil_aesContent2_gcm() throws Exception {
-        String keyStr = "ABCDEFGHIJKLMNOP";
+        String keyStr = "ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP";
         byte[] key = keyStr.getBytes(StandardCharsets.UTF_8);
         String keyBase64 = Base64.getEncoder().encodeToString(key);
         String dataStr = "안녕하세요";

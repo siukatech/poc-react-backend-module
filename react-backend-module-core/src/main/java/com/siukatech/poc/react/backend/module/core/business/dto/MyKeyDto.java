@@ -8,4 +8,5 @@ public class MyKeyDto extends AbstractDto {
     private String userId;
     private String publicKey;
     private String privateKey;
+    private String encAlg;
 }

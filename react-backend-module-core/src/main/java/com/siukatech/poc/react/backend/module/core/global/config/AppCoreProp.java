@@ -24,6 +24,7 @@ public class AppCoreProp {
     //    private App app;
     private Api api;
     private String applicationId;
+    private Encryption encryption;
 
     public String getMyUserInfoUrl() {
         String myUserInfoUrl = null;
@@ -95,4 +96,10 @@ public class AppCoreProp {
         private String myPermissionInfo;
         private String myUserDossier;
     }
+
+    @Data
+    public static class Encryption {
+        private String algorithm;
+    }
+
 }

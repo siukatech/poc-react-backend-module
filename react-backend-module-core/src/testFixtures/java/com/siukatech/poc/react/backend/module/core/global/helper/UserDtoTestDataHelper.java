@@ -1,6 +1,7 @@
 package com.siukatech.poc.react.backend.module.core.global.helper;
 
 import com.siukatech.poc.react.backend.module.core.business.dto.*;
+import com.siukatech.poc.react.backend.module.core.web.advice.service.EncryptionConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -53,6 +54,7 @@ public class UserDtoTestDataHelper extends AbstractTestDataHelper {
         myKeyDto.setUserId("app-user-01");
         myKeyDto.setPublicKey("public-key");
         myKeyDto.setPrivateKey("private-key");
+        myKeyDto.setEncAlg(EncryptionConstants.ALGORITHM_AES_CBC);
         return myKeyDto;
     }
 

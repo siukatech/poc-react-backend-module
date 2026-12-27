@@ -102,6 +102,9 @@
 #    my-key-info: /v1/protected/my/key-info
 #    my-permission-info: /v1/protected/my/permission-info
 #    my-user-dossier: /v1/protected/my/user-dossier
+#  encryption:
+#    algorithm: AES_CBC
+##    algorithm: AES_GCM
 #
 #
 #logging:
